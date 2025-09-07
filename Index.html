@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PSA Centering Mérő</title>
+  <style>
+    body {
+      margin: 0;
+      background: black;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
+    video {
+      width: 100%;
+      height: auto;
+      transform: scaleX(-1); /* tükör mód */
+    }
+    #overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      pointer-events: none;
+    }
+    .box {
+      border: 2px solid;
+      position: absolute;
+    }
+    #outerBox { border-color: lime; }
+    #innerBox { border-color: cyan; }
+    #controls {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(0,0,0,0.7);
+      padding: 10px;
+    }
+    button {
+      padding: 8px 12px;
+      margin: 5px;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <h2>📐 PSA Centering Mérő</h2>
+  <video id="video" autoplay playsinline></video>
+  <div id="overlay">
+    <div id="outerBox" class="box"></div>
+    <div id="innerBox" class="box"></div>
+  </div>
+  <div id="controls">
+    <button onclick="toggleMirror()">Kép tükrözése</button>
+    <button onclick="calculate()">Számolj!</button>
+    <div id="results"></div>
+  </div>
+
+  <script>
+    const video = document.getElementById('video');
+    const outerBox = document.getElementById('outerBox');
+    const innerBox = document.getElementById('innerBox');
+    const results = document.getElementById('results');
+
+    // Kamera indítása
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+      .then(stream => video.srcObject = stream)
+      .catch(err => alert("Kamera hiba: " + err));
+
+    // Alapméret dobozoknak
+    outerBox.style.top = "100px";
+    outerBox.style.left = "50px";
+    outerBox.style.width = "250px";
+    outerBox.style.height = "350px";
+
+    innerBox.style.top = "120px";
+    innerBox.style.left = "70px";
+    innerBox.style.width = "210px";
+    innerBox.style.height = "310px";
+
+    // Mozgathatóvá / átméretezhetővé tenni (egyszerűbb verzió)
+    let selectedBox = null;
+    document.addEventListener("mousedown", e => {
+      if (e.target.classList.contains("box")) {
+        selectedBox = e.target;
+      }
+    });
+    document.addEventListener("mouseup", () => selectedBox = null);
+    document.addEventListener("mousemove", e => {
+      if (selectedBox) {
+        selectedBox.style.left = (e.pageX - selectedBox.offsetWidth/2) + "px";
+        selectedBox.style.top = (e.pageY - selectedBox.offsetHeight/2) + "px";
+      }
+    });
+
+    function toggleMirror() {
+      video.style.transform = video.style.transform === "scaleX(-1)" ? "scaleX(1)" : "scaleX(-1)";
+    }
+
+    function calculate() {
+      const outer = outerBox.getBoundingClientRect();
+      const inner = innerBox.getBoundingClientRect();
+
+      const leftMargin = inner.left - outer.left;
+      const rightMargin = outer.right - inner.right;
+      const topMargin = inner.top - outer.top;
+      const bottomMargin = outer.bottom - inner.bottom;
+
+      const horizRatio = Math.round((leftMargin / (leftMargin + rightMargin)) * 100);
+      const vertRatio = Math.round((topMargin / (topMargin + bottomMargin)) * 100);
+
+      let grade = "N/A";
+      // PSA front centering szabályok
+      const lr = Math.max(horizRatio, 100 - horizRatio);
+      const tb = Math.max(vertRatio, 100 - vertRatio);
+
+      if (lr <= 55 && tb <= 55) grade = "PSA 10 tartomány";
+      else if (lr <= 60 && tb <= 60) grade = "PSA 9 tartomány";
+      else if (lr <= 75 && tb <= 75) grade = "PSA 8 tartomány vagy alacsonyabb";
+
+      results.innerHTML = `
+        Bal/Jobb: ${horizRatio}% / ${100-horizRatio}%<br>
+        Fent/Lent: ${vertRatio}% / ${100-vertRatio}%<br>
+        👉 Eredmény: <b>${grade}</b>
+      `;
+    }
+  </script>
+</body>
+</html>
